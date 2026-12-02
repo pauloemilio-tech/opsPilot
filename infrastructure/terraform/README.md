@@ -62,9 +62,9 @@ MVP and can be narrowed later if fixed destinations are available.
 
 The instance uses the fixed `VM.Standard.E2.1.Micro` shape with 1 GB of memory
 (an AMD/x86_64 platform). The shape's CPU and memory are fixed, so Terraform
-does not set a `shape_config` block. The instance is pinned to the Ubuntu 24.04
-image `Canonical-Ubuntu-24.04-2026.08.25-0` with OCID
-`ocid1.image.oc1.sa-saopaulo-1.aaaaaaaabnvkv25i7oj725yhi6e4ae5fod7ekzffeng3bwp2x37eanuauxrq`.
+does not set a `shape_config` block. The instance is pinned to the Oracle Linux
+9.8 image `Oracle-Linux-9.8-2026.11.20-0` with OCID
+`ocid1.image.oc1.sa-saopaulo-1.aaaaaaaacd4kjre3aaztohq64aj3sligefeh4hrs4kiztipzjjuowpb2dwrq`.
 Pinning the image instead of automatically selecting the newest build keeps
 deployments reproducible and avoids regressions in newer image builds.
 
@@ -80,12 +80,18 @@ before applying.
 
 First boot is intentionally minimal. Cloud-init creates and enables a 1 GB
 `/swapfile`, persists it in `/etc/fstab`, and explicitly enables and starts the
-Ubuntu `ssh` service. It does not install Java, PostgreSQL, Nginx, Git, create
-application directories, deploy OpsPilot, or modify host firewall rules.
+Oracle Linux `sshd` service. It does not install Java, PostgreSQL, Nginx, Git,
+create application directories, deploy OpsPilot, or modify host firewall rules.
 
-Validate SSH access before installing application dependencies or configuring
-the application. Secrets must not be added to cloud-init because user data is
-retained in instance metadata and Terraform-managed state.
+The default SSH username is `opc`. After provisioning, validate SSH access
+before installing application dependencies or configuring the application:
+
+```text
+ssh opc@<PUBLIC_IP>
+```
+
+Secrets must not be added to cloud-init because user data is retained in
+instance metadata and Terraform-managed state.
 
 ## Outputs
 
