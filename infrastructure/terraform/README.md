@@ -78,35 +78,13 @@ before applying.
 
 ## Bootstrap boundary
 
-Cloud-init refreshes package metadata, installs Java 17, PostgreSQL, Nginx, and
-Git, enables PostgreSQL and Nginx, and creates `/opt/opspilot` owned by the
-standard `ubuntu` user. It also creates and enables a 1 GB `/swapfile` and adds
-it to `/etc/fstab`. Swap is a safety margin for transient pressure, not a
-substitute for bounding the application heap.
+First boot is intentionally minimal. Cloud-init creates and enables a 1 GB
+`/swapfile`, persists it in `/etc/fstab`, and explicitly enables and starts the
+Ubuntu `ssh` service. It does not install Java, PostgreSQL, Nginx, Git, create
+application directories, deploy OpsPilot, or modify host firewall rules.
 
-PostgreSQL is configured for a low-traffic demo with 30 maximum connections,
-128 MB shared buffers, a 384 MB effective cache estimate, 32 MB maintenance
-work memory, 4 MB per-operation work memory, and 4 MB WAL buffers. PostgreSQL
-continues to use its package defaults for network binding; port 5432 is not
-opened by the NSG.
-
-With only 1 GB of physical RAM shared by the OS, PostgreSQL, Nginx, and Java,
-deploy a built Spring Boot JAR directly under `/opt/opspilot` and run it with
-systemd rather than keeping Docker running. A recommended starting limit is:
-
-```text
-JAVA_TOOL_OPTIONS=-Xms128m -Xmx384m
-```
-
-Keep application secrets in a root-readable systemd environment file or an
-external secret store, not in Terraform variables, cloud-init, the unit file,
-or the repository. Monitor memory and swap use after deployment; the micro
-shape is intended for a low-traffic demo and has little headroom for builds or
-traffic spikes.
-
-It intentionally does not clone the repository, deploy a JAR, add application
-or Anthropic credentials, configure TLS certificates, or install production
-Nginx proxy rules. Secrets must not be added to cloud-init because user data is
+Validate SSH access before installing application dependencies or configuring
+the application. Secrets must not be added to cloud-init because user data is
 retained in instance metadata and Terraform-managed state.
 
 ## Outputs
