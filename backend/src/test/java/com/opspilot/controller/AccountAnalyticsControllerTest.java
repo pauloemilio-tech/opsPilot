@@ -1,5 +1,6 @@
 package com.opspilot.controller;
 
+import com.opspilot.config.DemoWriteGuard;
 import com.opspilot.exception.AccountNotFoundException;
 import com.opspilot.service.AccountOperationalService;
 import com.opspilot.service.AccountService;
@@ -42,6 +43,9 @@ class AccountAnalyticsControllerTest {
 
     @MockitoBean
     private AccountOperationalService accountOperationalService;
+
+    @MockitoBean
+    private DemoWriteGuard demoWriteGuard;
 
     @Test
     void shouldReturnAnalyticsWithReadableBreakdowns() throws Exception {

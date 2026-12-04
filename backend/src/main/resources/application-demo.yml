@@ -1,4 +1,7 @@
 opspilot:
+  demo:
+    read-only: ${DEMO_READ_ONLY:true}
+
   ai:
     demo-rate-limit:
       enabled: ${AI_DEMO_RATE_LIMIT_ENABLED:true}

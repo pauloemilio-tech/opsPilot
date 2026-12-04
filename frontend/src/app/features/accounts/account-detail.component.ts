@@ -7,6 +7,7 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AccountApiService } from '../../core/api/account-api.service';
+import { APP_ENVIRONMENT } from '../../core/config/app-environment';
 import {
   AccountAiAnalysis, AccountAnalytics, AccountDetails, AccountOperationalSnapshot, AccountStatus, AccountWriteRequest,
   InteractionRecord, InteractionType, OrderRecord, OrderStatus, SupportTicketRecord,
@@ -29,6 +30,7 @@ export class AccountDetailComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly isDemo = inject(APP_ENVIRONMENT).demo;
   private readonly accountId = this.route.snapshot.paramMap.get('accountId');
   private aiRequestVersion = 0;
 

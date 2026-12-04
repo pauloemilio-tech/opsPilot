@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { AccountApiService } from '../../core/api/account-api.service';
+import { APP_ENVIRONMENT } from '../../core/config/app-environment';
 import { AccountDetails, AccountSummary } from '../../core/models/account.models';
 import { AccountsComponent } from './accounts.component';
 
@@ -13,11 +14,12 @@ const account: AccountSummary = {
 const created: AccountDetails = { ...account, revenueChangePercentage: 11.11, createdAt: '2026-10-01T12:00:00Z', updatedAt: '2026-10-01T12:00:00Z' };
 
 describe('AccountsComponent', () => {
-  async function setup(accounts$: Observable<AccountSummary[]>, create$ = of(created)): Promise<ComponentFixture<AccountsComponent>> {
+  async function setup(accounts$: Observable<AccountSummary[]>, create$ = of(created), demo = false): Promise<ComponentFixture<AccountsComponent>> {
     await TestBed.configureTestingModule({
       imports: [AccountsComponent],
       providers: [
         provideRouter([]),
+        { provide: APP_ENVIRONMENT, useValue: { demo, apiBaseUrl: '' } },
         { provide: AccountApiService, useValue: { getAccounts: () => accounts$, createAccount: vi.fn(() => create$) } },
       ],
     }).compileComponents();
@@ -39,6 +41,14 @@ describe('AccountsComponent', () => {
     const fixture = await setup(of([]));
     expect(fixture.nativeElement.textContent).toContain('No accounts yet');
     expect(fixture.nativeElement.textContent).toContain('Create first account');
+  });
+
+  it('hides account creation controls in demo mode', async () => {
+    const fixture = await setup(of([]), of(created), true);
+    expect(fixture.nativeElement.textContent).toContain('No demonstration accounts');
+    expect(fixture.nativeElement.textContent).not.toContain('Create account');
+    expect(fixture.nativeElement.textContent).not.toContain('Create first account');
+    expect(fixture.nativeElement.querySelector('form')).toBeNull();
   });
 
   it('keeps a truthful loading state until the API responds', async () => {

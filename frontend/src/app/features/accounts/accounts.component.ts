@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AccountApiService } from '../../core/api/account-api.service';
+import { APP_ENVIRONMENT } from '../../core/config/app-environment';
 import { AccountStatus, AccountSummary, AccountWriteRequest } from '../../core/models/account.models';
 
 @Component({
@@ -17,6 +18,7 @@ export class AccountsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly isDemo = inject(APP_ENVIRONMENT).demo;
 
   protected readonly accounts = signal<AccountSummary[]>([]);
   protected readonly loading = signal(true);

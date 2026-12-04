@@ -4,12 +4,14 @@
     <h1>Accounts</h1>
     <p class="page-description">Manage the accounts that supply OpsPilot's decision signals.</p>
   </div>
-  <button class="button" type="button" (click)="toggleForm()" [attr.aria-expanded]="formOpen()">
-    {{ formOpen() ? 'Close form' : 'Create account' }}
-  </button>
+  @if (!isDemo) {
+    <button class="button" type="button" (click)="toggleForm()" [attr.aria-expanded]="formOpen()">
+      {{ formOpen() ? 'Close form' : 'Create account' }}
+    </button>
+  }
 </header>
 
-@if (formOpen()) {
+@if (!isDemo && formOpen()) {
   <section class="account-form-panel panel" aria-labelledby="create-account-title">
     <header>
       <h2 id="create-account-title">Create account</h2>
@@ -83,8 +85,8 @@
 } @else if (accounts().length === 0) {
   <section class="panel accounts-state">
     <h2>No accounts yet</h2>
-    <p>Create the first account to begin recording operational signals and generating priorities.</p>
-    @if (!formOpen()) {
+    <p>{{ isDemo ? 'No demonstration accounts are currently available.' : 'Create the first account to begin recording operational signals and generating priorities.' }}</p>
+    @if (!isDemo && !formOpen()) {
       <button class="button" type="button" (click)="toggleForm()">Create first account</button>
     }
   </section>

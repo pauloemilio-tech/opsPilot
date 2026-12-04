@@ -1,5 +1,6 @@
 package com.opspilot.controller;
 
+import com.opspilot.config.DemoWriteGuard;
 import com.opspilot.exception.ConflictingOrderNumberException;
 import com.opspilot.exception.InvalidOperationalDataException;
 import com.opspilot.model.Account;
@@ -49,6 +50,9 @@ class OperationalDataControllerTest {
 
     @MockitoBean
     private InteractionService interactionService;
+
+    @MockitoBean
+    private DemoWriteGuard demoWriteGuard;
 
     @Test
     void shouldCreateAndReadOrders() throws Exception {
