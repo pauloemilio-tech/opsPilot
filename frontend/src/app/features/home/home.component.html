@@ -8,7 +8,7 @@
     </p>
     <div class="hero-actions">
       <a class="primary-action" routerLink="/dashboard">Open attention queue</a>
-      <a class="secondary-action" routerLink="/accounts">Manage accounts</a>
+      <a class="secondary-action" routerLink="/accounts">{{ isDemo ? 'Explore accounts' : 'Manage accounts' }}</a>
     </div>
   </div>
 
@@ -51,7 +51,7 @@
   <header class="story-heading">
     <p>Operational foundation</p>
     <h2 id="signals-heading">One account view, built from operational signals.</h2>
-    <span>Record and inspect the real business context that feeds each account decision.</span>
+    <span>{{ isDemo ? 'Inspect the demonstration data that feeds each account decision.' : 'Record and inspect the real business context that feeds each account decision.' }}</span>
   </header>
   <dl class="signal-categories">
     <div><dt>Revenue</dt><dd>Current and previous monthly revenue establish commercial movement.</dd></div>
@@ -118,7 +118,7 @@
     <span>Each stage is implemented in the current OpsPilot workflow.</span>
   </header>
   <ol class="priority-steps">
-    <li><span>01</span><div><h3>Record operational data</h3><p>Create accounts and add orders, support tickets and interactions.</p></div></li>
+    <li><span>01</span><div><h3>{{ isDemo ? 'Explore operational data' : 'Record operational data' }}</h3><p>{{ isDemo ? 'Review read-only accounts, orders, support tickets and interactions.' : 'Create accounts and add orders, support tickets and interactions.' }}</p></div></li>
     <li><span>02</span><div><h3>Build trusted context</h3><p>Consolidate current account values and operational indicators into a snapshot.</p></div></li>
     <li><span>03</span><div><h3>Calculate intelligence</h3><p>Apply backend rules for deterministic Risk, Potential and Priority.</p></div></li>
     <li><span>04</span><div><h3>Rank attention</h3><p>Present accounts in the backend-defined Priority order.</p></div></li>

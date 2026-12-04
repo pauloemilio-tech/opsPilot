@@ -51,9 +51,11 @@
     <div class="record-updated">
       <span>Record updated</span>
       <strong>{{ accountData.updatedAt | date: 'medium' }}</strong>
-      <button class="button button-secondary edit-account-button" type="button" (click)="toggleEdit()" [attr.aria-expanded]="editOpen()">
-        {{ editOpen() ? 'Close edit form' : 'Edit account' }}
-      </button>
+      @if (!isDemo) {
+        <button class="button button-secondary edit-account-button" type="button" (click)="toggleEdit()" [attr.aria-expanded]="editOpen()">
+          {{ editOpen() ? 'Close edit form' : 'Edit account' }}
+        </button>
+      }
     </div>
   </header>
 
@@ -61,7 +63,7 @@
     <p class="feedback-message form-success" role="status">{{ successMessage() }}</p>
   }
 
-  @if (editOpen()) {
+  @if (!isDemo && editOpen()) {
     <section class="data-entry-panel panel" aria-labelledby="edit-account-title">
       <h2 id="edit-account-title">Edit operational account fields</h2>
       <form [formGroup]="accountForm" (ngSubmit)="updateAccount()">
@@ -280,6 +282,7 @@
     }
   </div>
 
+  @if (!isDemo) {
   <section class="record-data-section" aria-labelledby="record-data-title">
     <header class="section-intro">
       <div><p class="section-kicker">Operational input</p><h2 id="record-data-title">Record operational data</h2></div>
@@ -336,6 +339,7 @@
       </form>
     }
   </section>
+  }
 
   <section class="recent-records" aria-labelledby="recent-records-title">
     <header class="section-intro"><div><p class="section-kicker">Persisted evidence</p><h2 id="recent-records-title">Recent operational records</h2></div></header>

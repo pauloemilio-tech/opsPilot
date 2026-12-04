@@ -1,5 +1,6 @@
 package com.opspilot.controller;
 
+import com.opspilot.config.DemoWriteGuard;
 import com.opspilot.exception.AccountNotFoundException;
 import com.opspilot.model.Account;
 import com.opspilot.model.enums.AccountStatus;
@@ -43,6 +44,9 @@ class AccountControllerTest {
 
     @MockitoBean
     private AccountOperationalService accountOperationalService;
+
+    @MockitoBean
+    private DemoWriteGuard demoWriteGuard;
 
     @Test
     void shouldListAccountSummariesInServiceOrder() throws Exception {

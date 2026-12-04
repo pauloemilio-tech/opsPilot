@@ -1,5 +1,6 @@
 package com.opspilot.controller;
 
+import com.opspilot.config.DemoWriteGuard;
 import com.opspilot.dto.interaction.InteractionCreateRequest;
 import com.opspilot.dto.interaction.InteractionResponse;
 import com.opspilot.dto.order.OrderCreateRequest;
@@ -31,12 +32,15 @@ public class OperationalDataController {
     private final OrderService orderService;
     private final SupportTicketService supportTicketService;
     private final InteractionService interactionService;
+    private final DemoWriteGuard demoWriteGuard;
 
     @PostMapping("/orders")
     public ResponseEntity<OrderResponse> createOrder(
             @PathVariable UUID accountId,
             @Valid @RequestBody OrderCreateRequest request
     ) {
+        demoWriteGuard.checkWritable();
+
         return ResponseEntity.status(HttpStatus.CREATED).body(OrderResponse.from(orderService.create(accountId, request)));
     }
 
@@ -50,6 +54,8 @@ public class OperationalDataController {
             @PathVariable UUID accountId,
             @Valid @RequestBody SupportTicketCreateRequest request
     ) {
+        demoWriteGuard.checkWritable();
+
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(SupportTicketResponse.from(supportTicketService.create(accountId, request)));
     }
@@ -64,6 +70,8 @@ public class OperationalDataController {
             @PathVariable UUID accountId,
             @Valid @RequestBody InteractionCreateRequest request
     ) {
+        demoWriteGuard.checkWritable();
+
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(InteractionResponse.from(interactionService.create(accountId, request)));
     }

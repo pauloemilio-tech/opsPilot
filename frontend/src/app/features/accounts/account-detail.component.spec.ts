@@ -4,6 +4,7 @@ import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { AccountApiService } from '../../core/api/account-api.service';
+import { APP_ENVIRONMENT } from '../../core/config/app-environment';
 import { AccountAiAnalysis, AccountAnalytics, AccountDetails, AccountOperationalSnapshot, InteractionRecord, OrderRecord, SupportTicketRecord } from '../../core/models/account.models';
 import { AccountDetailComponent } from './account-detail.component';
 
@@ -43,7 +44,7 @@ describe('AccountDetailComponent', () => {
     analyzeAccount: ReturnType<typeof vi.fn>;
   };
 
-  async function setup(records = { orders: [] as OrderRecord[], tickets: [] as SupportTicketRecord[], interactions: [] as InteractionRecord[] }): Promise<void> {
+  async function setup(records = { orders: [] as OrderRecord[], tickets: [] as SupportTicketRecord[], interactions: [] as InteractionRecord[] }, demo = false): Promise<void> {
     api = {
       getAccount: vi.fn(() => of(account)), getAccountSnapshot: vi.fn(() => of(snapshot)),
       getAccountAnalytics: vi.fn(() => of(analytics)), getOrders: vi.fn(() => of(records.orders)),
@@ -54,7 +55,7 @@ describe('AccountDetailComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [AccountDetailComponent],
-      providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ accountId: 'account-1' }) } } }, { provide: AccountApiService, useValue: api }],
+      providers: [provideRouter([]), { provide: APP_ENVIRONMENT, useValue: { demo, apiBaseUrl: '' } }, { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ accountId: 'account-1' }) } } }, { provide: AccountApiService, useValue: api }],
     }).compileComponents();
     fixture = TestBed.createComponent(AccountDetailComponent); fixture.detectChanges();
   }
@@ -82,6 +83,18 @@ describe('AccountDetailComponent', () => {
     await setup();
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('No orders recorded.'); expect(text).toContain('No support tickets recorded.'); expect(text).toContain('No interactions recorded.');
+  });
+
+  it('hides every write control while keeping AI analysis available in demo mode', async () => {
+    await setup({ orders: [order], tickets: [ticket], interactions: [interaction] }, true);
+    const text = fixture.nativeElement.textContent;
+    expect(text).not.toContain('Edit account');
+    expect(text).not.toContain('Add order');
+    expect(text).not.toContain('Add support ticket');
+    expect(text).not.toContain('Add interaction');
+    expect(fixture.nativeElement.querySelector('.record-data-section')).toBeNull();
+    expect(text).toContain('ORD-1');
+    expect(text).toContain('Generate analysis');
   });
 
   it('updates the account and refreshes snapshot and analytics', async () => {
