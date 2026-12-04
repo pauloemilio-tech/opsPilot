@@ -1,4 +1,4 @@
 export const environment = {
   demo: true,
-  apiBaseUrl: 'https://opspilot-g29t.onrender.com',
+  apiBaseUrl: 'https://147-15-32-26.sslip.io',
 } as const;
