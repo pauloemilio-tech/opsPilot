@@ -84,7 +84,7 @@ The AI Account Analyst:
 - returns a structured summary, key concerns, and recommended actions with evidence;
 - runs only when requested from Account Detail.
 
-The LLM does not recalculate scores, replace deterministic rules, or execute actions. The current provider implementation calls the Anthropic Claude Messages API through Spring `RestClient`; application services depend on the provider-neutral `LlmClient` interface.
+The LLM does not recalculate scores, replace deterministic rules, or execute actions. The current provider implementation calls the Groq Chat Completions API through Spring `RestClient`; application services depend on the provider-neutral `LlmClient` interface.
 
 Missing AI configuration does not prevent backend startup. It affects only the analysis endpoint, which returns `503 Service Unavailable`. Provider unavailability also returns `503`, while an invalid provider response returns `502 Bad Gateway`.
 
@@ -108,10 +108,10 @@ Spring Boot 3.5 API
       +--> Spring Data JPA --> PostgreSQL 17
       |                         (Flyway schema)
       |
-      +--> account context --> LlmClient --> Anthropic Claude API
+      +--> account context --> LlmClient --> Groq API
 ```
 
-The AI provider is an outbound dependency of the backend. The browser never receives the API key and does not call Anthropic directly.
+The AI provider is an outbound dependency of the backend. The browser never receives the API key and does not call Groq directly.
 
 ## Tech stack
 
@@ -121,7 +121,7 @@ The AI provider is an outbound dependency of the backend. The browser never rece
 | Backend | Java 17, Spring Boot 3.5.16, Spring Web, Spring Data JPA, Bean Validation, Maven |
 | Database | PostgreSQL 17, Flyway |
 | Local infrastructure | Docker Compose |
-| AI | Anthropic Claude Messages API, Spring `RestClient`, `LlmClient` abstraction |
+| AI | Groq Chat Completions API, Spring `RestClient`, `LlmClient` abstraction |
 
 Dependency versions are defined in [`backend/pom.xml`](backend/pom.xml) and [`frontend/package.json`](frontend/package.json); lockfile-resolved frontend versions remain authoritative for an installation.
 
@@ -237,9 +237,9 @@ The backend reads configuration directly from environment variables. No dotenv l
 
 | Variable | Required | Default / purpose |
 | --- | --- | --- |
-| `AI_API_KEY` | For AI requests | No default; Anthropic credential. |
-| `AI_MODEL` | For AI requests | No default; Claude model identifier. |
-| `AI_BASE_URL` | No | `https://api.anthropic.com/v1` |
+| `AI_API_KEY` | For AI requests | No default; Groq API key. |
+| `AI_MODEL` | No | `openai/gpt-oss-120b` |
+| `AI_BASE_URL` | No | `https://api.groq.com/openai/v1` |
 | `AI_CONNECT_TIMEOUT` | No | `5s` |
 | `AI_READ_TIMEOUT` | No | `30s` |
 | `AI_MAX_TOKENS` | No | `1200` |
@@ -253,16 +253,16 @@ The backend reads configuration directly from environment variables. No dotenv l
 Placeholder-only PowerShell example:
 
 ```powershell
-$env:AI_API_KEY = "<your-anthropic-api-key>"
-$env:AI_MODEL = "<claude-model-id>"
+$env:AI_API_KEY = "<your-groq-api-key>"
+$env:AI_MODEL = "openai/gpt-oss-120b"
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 
 Linux or macOS:
 
 ```bash
-export AI_API_KEY="<your-anthropic-api-key>"
-export AI_MODEL="<claude-model-id>"
+export AI_API_KEY="<your-groq-api-key>"
+export AI_MODEL="openai/gpt-oss-120b"
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 

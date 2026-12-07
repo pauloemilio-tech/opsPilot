@@ -1,7 +1,7 @@
 package com.opspilot.ai.provider;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,16 +25,14 @@ import org.springframework.web.client.RestClientResponseException;
 import java.util.List;
 
 @Component
-public class ClaudeLlmClient implements LlmClient {
-
-    private static final String ANTHROPIC_VERSION = "2023-06-01";
+public class GroqLlmClient implements LlmClient {
 
     private final RestClient restClient;
     private final AiProperties properties;
     private final AccountAnalysisPromptBuilder promptBuilder;
     private final ObjectMapper objectMapper;
 
-    public ClaudeLlmClient(
+    public GroqLlmClient(
             @Qualifier("aiRestClient") RestClient restClient,
             AiProperties properties,
             AccountAnalysisPromptBuilder promptBuilder,
@@ -52,18 +50,19 @@ public class ClaudeLlmClient implements LlmClient {
             throw new AiConfigurationException();
         }
 
-        ClaudeRequest request = new ClaudeRequest(
+        ChatCompletionRequest request = new ChatCompletionRequest(
                 properties.model(),
                 properties.maxTokens(),
-                List.of(new ClaudeMessage("user", promptBuilder.build(context)))
+                List.of(new ChatMessage("user", promptBuilder.build(context))),
+                new ResponseFormat("json_object"),
+                false
         );
 
         try {
             String responseBody = restClient.post()
-                    .uri("/messages")
+                    .uri("/chat/completions")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .header("x-api-key", properties.apiKey())
-                    .header("anthropic-version", ANTHROPIC_VERSION)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.apiKey())
                     .header(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
                     .body(request)
                     .retrieve()
@@ -90,37 +89,31 @@ public class ClaudeLlmClient implements LlmClient {
 
         try {
             JsonNode response = objectMapper.readTree(responseBody);
-            JsonNode content = response.path("content");
-            if (!content.isArray()) {
-                throw new AiProviderResponseException();
-            }
-
-            String analysisJson = null;
-            for (JsonNode block : content) {
-                if ("text".equals(block.path("type").asText()) && block.path("text").isTextual()) {
-                    analysisJson = block.path("text").asText();
-                    break;
-                }
-            }
-            if (analysisJson == null || analysisJson.isBlank()) {
+            JsonNode content = response.path("choices").path(0).path("message").path("content");
+            if (!content.isTextual() || content.asText().isBlank()) {
                 throw new AiProviderResponseException();
             }
 
             return objectMapper.readerFor(AccountAiAnalysis.class)
                     .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                    .readValue(analysisJson);
+                    .readValue(content.asText());
         } catch (JsonProcessingException | IllegalArgumentException exception) {
             throw new AiProviderResponseException();
         }
     }
 
-    private record ClaudeRequest(
+    private record ChatCompletionRequest(
             String model,
-            @JsonProperty("max_tokens") int maxTokens,
-            List<ClaudeMessage> messages
+            @JsonProperty("max_completion_tokens") int maxCompletionTokens,
+            List<ChatMessage> messages,
+            @JsonProperty("response_format") ResponseFormat responseFormat,
+            @JsonProperty("include_reasoning") boolean includeReasoning
     ) {
     }
 
-    private record ClaudeMessage(String role, String content) {
+    private record ChatMessage(String role, String content) {
+    }
+
+    private record ResponseFormat(String type) {
     }
 }
