@@ -17,6 +17,7 @@ import org.springframework.web.client.RestClient;
 import java.net.URI;
 import java.net.SocketTimeoutException;
 import java.time.Duration;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,9 +30,10 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-class ClaudeLlmClientTest {
+class GroqLlmClientTest {
 
     private static final String ANALYSIS_JSON = """
             {"summary":"Support pressure is elevated.","keyConcerns":["Critical tickets are open."],"recommendedActions":[{"action":"Review critical tickets.","evidence":"Critical open tickets are present."}]}
@@ -46,21 +48,23 @@ class ClaudeLlmClientTest {
 
     @BeforeEach
     void setUp() {
-        RestClient.Builder builder = RestClient.builder().baseUrl("https://provider.test/v1");
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://provider.test/openai/v1");
         server = MockRestServiceServer.bindTo(builder).build();
         restClient = builder.build();
         when(promptBuilder.build(context)).thenReturn("trusted prompt");
     }
 
     @Test
-    void shouldSendConfiguredRequestAndParseStructuredAnalysis() {
-        server.expect(once(), requestTo("https://provider.test/v1/messages"))
+    void shouldSendConfiguredChatCompletionRequestAndParseStructuredAnalysis() {
+        server.expect(once(), requestTo("https://provider.test/openai/v1/chat/completions"))
                 .andExpect(method(org.springframework.http.HttpMethod.POST))
-                .andExpect(header("x-api-key", "test-key"))
-                .andExpect(header("anthropic-version", "2023-06-01"))
+                .andExpect(header("Authorization", "Bearer test-key"))
                 .andExpect(jsonPath("$.model").value("test-model"))
-                .andExpect(jsonPath("$.max_tokens").value(1200))
+                .andExpect(jsonPath("$.max_completion_tokens").value(1200))
+                .andExpect(jsonPath("$.messages[0].role").value("user"))
                 .andExpect(jsonPath("$.messages[0].content").value("trusted prompt"))
+                .andExpect(jsonPath("$.response_format.type").value("json_object"))
+                .andExpect(jsonPath("$.include_reasoning").value(false))
                 .andRespond(withSuccess(providerResponse(ANALYSIS_JSON), MediaType.APPLICATION_JSON));
 
         AccountAiAnalysis result = client(configuredProperties()).analyze(context);
@@ -75,7 +79,7 @@ class ClaudeLlmClientTest {
     @Test
     void shouldFailWithoutCallingProviderWhenConfigurationIsMissing() {
         AiProperties properties = new AiProperties(
-                "", "", URI.create("https://provider.test/v1"),
+                "", "", URI.create("https://provider.test/openai/v1"),
                 Duration.ofSeconds(5), Duration.ofSeconds(30), 1200
         );
 
@@ -86,7 +90,7 @@ class ClaudeLlmClientTest {
 
     @Test
     void shouldMapTimeoutToProviderUnavailable() {
-        server.expect(requestTo("https://provider.test/v1/messages"))
+        server.expect(requestTo("https://provider.test/openai/v1/chat/completions"))
                 .andRespond(withException(new SocketTimeoutException("timed out")));
 
         assertThatThrownBy(() -> client(configuredProperties()).analyze(context))
@@ -96,7 +100,7 @@ class ClaudeLlmClientTest {
 
     @Test
     void shouldMapProviderFailureToUnavailableWithoutLeakingResponse() {
-        server.expect(requestTo("https://provider.test/v1/messages"))
+        server.expect(requestTo("https://provider.test/openai/v1/chat/completions"))
                 .andRespond(withServerError());
 
         assertThatThrownBy(() -> client(configuredProperties()).analyze(context))
@@ -105,8 +109,30 @@ class ClaudeLlmClientTest {
     }
 
     @Test
+    void shouldMapProviderRateLimitToUnavailable() {
+        server.expect(requestTo("https://provider.test/openai/v1/chat/completions"))
+                .andRespond(withStatus(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS));
+
+        assertThatThrownBy(() -> client(configuredProperties()).analyze(context))
+                .isInstanceOf(AiProviderUnavailableException.class)
+                .hasMessage("AI Account Analyst is temporarily unavailable");
+    }
+
+    @Test
+    void shouldMapProviderBadRequestToInvalidResponseWithoutLeakingResponse() {
+        server.expect(requestTo("https://provider.test/openai/v1/chat/completions"))
+                .andRespond(withStatus(org.springframework.http.HttpStatus.BAD_REQUEST)
+                        .body("{\"error\":{\"message\":\"provider detail\"}}")
+                        .contentType(MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client(configuredProperties()).analyze(context))
+                .isInstanceOf(AiProviderResponseException.class)
+                .hasMessage("AI Account Analyst returned an invalid response");
+    }
+
+    @Test
     void shouldRejectMalformedStructuredAnalysis() {
-        server.expect(requestTo("https://provider.test/v1/messages"))
+        server.expect(requestTo("https://provider.test/openai/v1/chat/completions"))
                 .andRespond(withSuccess(providerResponse("not-json"), MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> client(configuredProperties()).analyze(context))
@@ -114,33 +140,43 @@ class ClaudeLlmClientTest {
                 .hasMessage("AI Account Analyst returned an invalid response");
     }
 
-    private ClaudeLlmClient client(AiProperties properties) {
-        return new ClaudeLlmClient(restClient, properties, promptBuilder, objectMapper);
+    @Test
+    void shouldRejectMissingCompletionContent() {
+        server.expect(requestTo("https://provider.test/openai/v1/chat/completions"))
+                .andRespond(withSuccess("{\"choices\":[]}", MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client(configuredProperties()).analyze(context))
+                .isInstanceOf(AiProviderResponseException.class)
+                .hasMessage("AI Account Analyst returned an invalid response");
+    }
+
+    private GroqLlmClient client(AiProperties properties) {
+        return new GroqLlmClient(restClient, properties, promptBuilder, objectMapper);
     }
 
     private AiProperties configuredProperties() {
         return new AiProperties(
-                "test-key", "test-model", URI.create("https://provider.test/v1"),
+                "test-key", "test-model", URI.create("https://provider.test/openai/v1"),
                 Duration.ofSeconds(5), Duration.ofSeconds(30), 1200
         );
     }
 
     private String providerResponse(String analysisJson) {
         try {
-            return objectMapper.writeValueAsString(new ProviderResponse(
-                    new ProviderContent("text", analysisJson)
-            ));
+            return objectMapper.writeValueAsString(new ProviderResponse(List.of(
+                    new Choice(new ProviderMessage("assistant", analysisJson))
+            )));
         } catch (Exception exception) {
             throw new AssertionError(exception);
         }
     }
 
-    private record ProviderResponse(java.util.List<ProviderContent> content) {
-        private ProviderResponse(ProviderContent content) {
-            this(java.util.List.of(content));
-        }
+    private record ProviderResponse(List<Choice> choices) {
     }
 
-    private record ProviderContent(String type, String text) {
+    private record Choice(ProviderMessage message) {
+    }
+
+    private record ProviderMessage(String role, String content) {
     }
 }
