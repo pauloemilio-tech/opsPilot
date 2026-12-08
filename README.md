@@ -1,386 +1,363 @@
 # OpsPilot
 
-AI-assisted operational intelligence for B2B account management.
+Operational intelligence for prioritizing B2B accounts with explainable analytics and AI-assisted interpretation.
 
-OpsPilot consolidates account and operational data, calculates explainable Risk, Potential, and Priority scores, ranks the accounts that need attention, and exposes the evidence behind every score. An on-demand AI Account Analyst can then interpret that trusted context into a summary, key concerns, and evidence-backed recommended actions.
+**Live Demo:** [https://opspilot-9ja.pages.dev/](https://opspilot-9ja.pages.dev/)
 
-This repository is a functional portfolio MVP. The deterministic analytics engine remains the source of truth; AI adds interpretation, not decision authority.
+[![Java 17](https://img.shields.io/badge/Java-17-007396?logo=openjdk&logoColor=white)](backend/pom.xml)
+[![Spring Boot 3.5](https://img.shields.io/badge/Spring_Boot-3.5-6DB33F?logo=springboot&logoColor=white)](backend/pom.xml)
+[![Angular 22](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white)](frontend/package.json)
+[![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)](backend/docker-compose.yml)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](backend/Dockerfile)
 
-## The problem
+## Overview
 
-Account teams often have relevant signals spread across revenue movement, orders, support tickets, and customer interactions. That fragmentation makes three basic questions harder to answer:
+OpsPilot is a full-stack operational intelligence platform for B2B account management. It consolidates revenue, orders, support activity, and engagement into a trusted operational view, then produces three deterministic analytics:
 
-- Which accounts need attention first?
-- Why do they need attention?
-- What evidence supports that decision?
+- **Risk** — operational exposure that may require intervention.
+- **Potential** — commercial opportunity supported by account signals.
+- **Priority** — a combined score used to rank which accounts need attention first.
 
-## The solution
+The result is an explainable attention queue backed by operational evidence. An optional AI Account Analyst interprets the same trusted context without replacing the business rules.
 
-OpsPilot turns persisted operational records into an auditable decision flow:
+## Live Demo
 
-```text
-Record operational data
-        |
-        v
-Build a trusted account snapshot
-        |
-        v
-Calculate Risk and Potential
-        |
-        v
-Calculate Priority and rank the Attention Queue
-        |
-        v
-Inspect account evidence and factor contributions
-        |
-        v
-Request an optional AI interpretation
-```
+Explore the public demo at **[opspilot-9ja.pages.dev](https://opspilot-9ja.pages.dev/)**.
 
-All business data displayed by the application comes from the backend API. The frontend does not use fake business data or calculate its own ranking.
+The demo uses fictional data and is intentionally read-only. You can navigate the account portfolio, inspect the priority ranking and score factors, review operational records, and request an AI Account Analyst report. Account and operational-data changes are disabled in both the Angular interface and the backend API.
 
-## Core capabilities
+To protect the public environment and the AI provider's free tier, AI analysis is governed by persistent usage controls:
 
-- Create and update accounts.
-- Record and list orders, support tickets, and account interactions.
-- Persist operational data in PostgreSQL with a Flyway-managed schema.
-- Build a consolidated account snapshot from current revenue, engagement, order, ticket, and interaction data.
-- Calculate deterministic Risk, Potential, and Priority scores in the backend.
-- Return the individual point contributions behind Risk and Potential.
-- Rank active and onboarding accounts in a backend-defined Attention Queue.
-- Investigate scores, evidence, and operational history in Account Detail.
-- Request an on-demand AI Account Analyst response from trusted structured context.
-- Use a responsive interface with light and dark themes, loading states, empty states, and actionable error states.
+- 3 analyses per visitor per day;
+- 20 analyses globally per day;
+- a 30-second cooldown per visitor.
 
-## Intelligence model
+The frontend is the primary demo entry point. The public backend is available at [https://147-15-32-26.sslip.io](https://147-15-32-26.sslip.io), with health status at [`/api/health`](https://147-15-32-26.sslip.io/api/health).
 
-The scoring pipeline is deterministic and implemented in backend services.
+## Screenshots
 
-### Risk
+The repository currently contains brand assets but no versioned product screenshots. The following slots are reserved so real captures can be added later without using mock or generated UI images:
 
-Risk represents operational exposure. Its factors are revenue decline, delayed orders, open support tickets, critical open tickets, engagement, and interaction inactivity.
+| View | Suggested file |
+| --- | --- |
+| Home and product flow | `docs/screenshots/home.png` |
+| Dashboard and attention queue | `docs/screenshots/dashboard.png` |
+| Account detail and score evidence | `docs/screenshots/account-detail.png` |
+| AI Account Analyst result | `docs/screenshots/ai-account-analyst.png` |
 
-### Potential
+## Key Features
 
-Potential represents commercial opportunity. Its factors are revenue growth, engagement, current revenue strength, interaction recency, and operational stability.
+- B2B account portfolio management
+- Deterministic Risk and Potential scoring with factor contributions
+- Priority scoring and backend-ranked attention queue
+- Revenue trend, order, support, engagement, and interaction analysis
+- Account-level operational snapshots and history
+- On-demand AI interpretation grounded in trusted backend context
+- Read-only public demo with fictional data
+- Persistent per-visitor and global AI usage controls
+- Responsive Angular UI with light and dark themes
+- PostgreSQL persistence with Flyway-managed migrations
 
-### Priority
-
-Priority combines the two scores and determines the Attention Queue order:
+## How It Works
 
 ```text
-Priority = round((Risk x 0.60) + (Potential x 0.40))
+Operational data
+      |
+      v
+Deterministic backend analytics
+      |
+      v
+Risk + Potential + Priority
+      |
+      v
+Ranked attention queue
+      |
+      v
+Optional AI interpretation
 ```
 
-The API returns the Risk and Potential factor contributions with each assessment, so an operator can trace a score to its inputs. The queue is sorted by descending Priority, then account name; inactive accounts are not included in the active ranking.
+**Risk, Potential, and Priority are not calculated by the LLM.** Spring services calculate them from explicit, tested rules. These results remain authoritative even when AI is unavailable.
 
-## AI boundary
+The LLM receives the account snapshot, score levels, and factor contributions as trusted context. Its role is limited to summarizing the situation, highlighting evidence-based concerns, and recommending grounded next actions. The prompt explicitly prevents the model from recalculating or challenging the scores.
 
-The deterministic engine owns Risk, Potential, Priority, and queue ordering. It remains authoritative whether or not AI is configured.
-
-The AI Account Analyst:
-
-- consumes the trusted account snapshot and deterministic assessments;
-- returns a structured summary, key concerns, and recommended actions with evidence;
-- runs only when requested from Account Detail.
-
-The LLM does not recalculate scores, replace deterministic rules, or execute actions. The current provider implementation calls the Groq Chat Completions API through Spring `RestClient`; application services depend on the provider-neutral `LlmClient` interface.
-
-Missing AI configuration does not prevent backend startup. It affects only the analysis endpoint, which returns `503 Service Unavailable`. Provider unavailability also returns `503`, while an invalid provider response returns `502 Bad Gateway`.
-
-The public demo protects that endpoint with persisted per-visitor and global daily quotas plus a cooldown. A quota rejection returns `429 Too Many Requests` with a `Retry-After` header. Visitor identity is stored only as a keyed HMAC hash; raw client IP addresses are never persisted.
+This boundary keeps business decisions reproducible and testable while using generative AI where natural-language interpretation is useful.
 
 ## Architecture
 
-OpsPilot is a modular monolith with a separate single-page frontend:
-
 ```text
-Angular 22 SPA
-      |
-      | REST / JSON
-      v
-Spring Boot 3.5 API
-      |
-      +--> application and operational services
-      |          |
-      |          +--> deterministic analytics services
-      |
-      +--> Spring Data JPA --> PostgreSQL 17
-      |                         (Flyway schema)
-      |
-      +--> account context --> LlmClient --> Groq API
+                         +--------------------------+
+                         | Cloudflare Pages         |
+User ------------------> | Angular SPA              |
+  |                      +--------------------------+
+  |
+  | HTTPS / REST / JSON
+  v
++--------------------------+
+| Caddy reverse proxy      |  Oracle Cloud VM
++--------------------------+
+             |
+             | localhost:8080
+             v
++--------------------------+       +----------------------+
+| Spring Boot API          | ----> | Neon PostgreSQL      |
+| deterministic analytics |       | Flyway schema        |
++--------------------------+       +----------------------+
+             |
+             | optional AI request
+             v
++--------------------------+
+| Groq API                 |
+| openai/gpt-oss-120b      |
++--------------------------+
 ```
 
-The AI provider is an outbound dependency of the backend. The browser never receives the API key and does not call Groq directly.
+- **Angular SPA:** presents accounts, operational evidence, analytics, ranking, and the on-demand analyst experience.
+- **Spring Boot API:** owns validation, operational services, deterministic scoring, demo protections, and AI orchestration.
+- **PostgreSQL / Neon:** persists business data and public-demo AI quotas; Flyway is the schema authority.
+- **Groq:** serves the configured language model through a provider-neutral backend boundary. The browser never receives the API key.
+- **Cloudflare Pages:** hosts the frontend build.
+- **OCI, Caddy, and systemd:** run the backend behind HTTPS while keeping the application port private to the VM.
 
-## Tech stack
+## Tech Stack
 
-| Area | Technology |
+| Area | Technologies |
 | --- | --- |
-| Frontend | Angular 22, TypeScript 6, RxJS 7.8, SCSS, Vitest 4 |
-| Backend | Java 17, Spring Boot 3.5.16, Spring Web, Spring Data JPA, Bean Validation, Maven |
-| Database | PostgreSQL 17, Flyway |
-| Local infrastructure | Docker Compose |
-| AI | Groq Chat Completions API, Spring `RestClient`, `LlmClient` abstraction |
+| Backend | Java 17, Spring Boot 3.5, Spring Web, Spring Data JPA, Hibernate, Bean Validation, Maven |
+| Frontend | Angular 22, TypeScript 6, Angular Signals, RxJS, SCSS |
+| Database | PostgreSQL 17 locally, Neon PostgreSQL in the public demo, Flyway |
+| AI | Groq Chat Completions API, `openai/gpt-oss-120b`, Spring `RestClient`, structured JSON responses |
+| Infrastructure | Oracle Cloud Infrastructure, Terraform, Oracle Linux, Caddy, systemd, Cloudflare Pages |
+| Containers | Multi-stage backend Dockerfile; Docker Compose for local PostgreSQL |
+| Testing | JUnit 5, Spring Boot Test, Mockito, MockMvc, Angular TestBed, Vitest |
 
-Dependency versions are defined in [`backend/pom.xml`](backend/pom.xml) and [`frontend/package.json`](frontend/package.json); lockfile-resolved frontend versions remain authoritative for an installation.
+## AI Architecture
 
-## Main screens
+Application services depend on the `LlmClient` interface rather than a provider SDK. `GroqLlmClient` is the current implementation, so another provider can be introduced without changing deterministic analytics or account business logic.
 
-| Route | Screen | Purpose |
+The integration has explicit contracts and failure boundaries:
+
+- `AccountAnalysisContextBuilder` assembles operational data and authoritative analytics.
+- `AccountAiAnalysis` defines a structured result with a summary, key concerns, and recommended actions with evidence.
+- The provider is instructed to return a JSON object only; unknown or malformed fields are rejected.
+- Groq requests use `response_format: { "type": "json_object" }` and `include_reasoning: false`.
+- Connection and read timeouts are configurable.
+- Missing configuration and provider availability failures return `503`; invalid provider responses return `502`.
+- The API key and all other secrets are supplied at runtime and are not stored in the repository.
+
+### Demo quota protection
+
+Public-demo AI usage is persisted in PostgreSQL, so limits survive process restarts and are shared across application requests. The visitor identifier is derived from the client IP with HMAC-SHA-256; only the keyed hash is stored, never the raw IP.
+
+The service enforces a visitor daily quota, a global daily quota, and a visitor-only cooldown. Transactional updates use pessimistic database locks for existing quota rows. Rejected requests return `429 Too Many Requests`; active cooldown responses also include `Retry-After`.
+
+## Deterministic Analytics
+
+Analytics are calculated from an account operational snapshot containing current and previous monthly revenue, revenue change, engagement, delayed orders, open and critical support tickets, and the latest interaction time.
+
+- **Risk** considers revenue decline, delayed orders, open support load, critical tickets, low engagement, and inactivity.
+- **Potential** considers revenue growth, engagement, revenue strength, interaction recency, and operational stability.
+- **Priority** combines Risk and Potential with greater weight on Risk, assigns a level, and drives the attention queue.
+
+Active and onboarding accounts are ranked by descending Priority, with account name as the deterministic tie-breaker. Inactive accounts are excluded from that queue. The API returns individual Risk and Potential factor contributions so the UI can explain why a score was produced.
+
+Dedicated unit tests cover thresholds, levels, weighting, filtering, ordering, and factor contributions. The scoring path does not depend on an LLM or external AI availability.
+
+## Public Demo Safety
+
+- The Angular demo build hides account and operational write controls.
+- The backend demo profile independently guards write endpoints and returns `403 Forbidden`.
+- All demonstration business data is fictional.
+- AI requests are protected by persisted daily quotas and cooldowns.
+- Secrets and deployment-specific configuration are injected through environment variables.
+- CORS accepts explicit configured origins rather than wildcards.
+- Caddy terminates public HTTPS traffic; port `8080` is bound to localhost and is not exposed by the OCI network policy.
+- PostgreSQL is hosted separately on Neon and is not exposed from the application VM.
+
+The demo is designed for portfolio evaluation. It does not claim to be a multi-tenant commercial environment or use the quota layer as a substitute for authentication.
+
+## API Overview
+
+### Read endpoints
+
+| Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `/` | Home | Explains the implemented product and decision flow. |
-| `/accounts` | Accounts | Lists persisted accounts and creates new ones. |
-| `/dashboard` | Attention Queue | Displays the backend-ranked account priorities. |
-| `/accounts/:accountId` | Account Detail | Updates the account, records and lists operational data, explains scores, and hosts the on-demand AI Account Analyst. |
+| `GET` | `/api/health` | Service health |
+| `GET` | `/api/accounts` | Account portfolio |
+| `GET` | `/api/accounts/{accountId}` | Account details |
+| `GET` | `/api/accounts/{accountId}/snapshot` | Consolidated operational snapshot |
+| `GET` | `/api/accounts/{accountId}/orders` | Account orders |
+| `GET` | `/api/accounts/{accountId}/tickets` | Account support tickets |
+| `GET` | `/api/accounts/{accountId}/interactions` | Account interactions |
+| `GET` | `/api/accounts/{accountId}/analytics` | Risk, Potential, and Priority assessment |
+| `GET` | `/api/accounts/priorities` | Ranked attention queue |
 
-The AI Account Analyst is part of Account Detail; it does not have a separate route.
+### Write and on-demand endpoints
 
-## Run locally
+| Method | Endpoint | Purpose | Public demo |
+| --- | --- | --- | --- |
+| `POST` | `/api/accounts` | Create an account | Blocked |
+| `PUT` | `/api/accounts/{accountId}` | Update an account | Blocked |
+| `POST` | `/api/accounts/{accountId}/orders` | Record an order | Blocked |
+| `POST` | `/api/accounts/{accountId}/tickets` | Record a support ticket | Blocked |
+| `POST` | `/api/accounts/{accountId}/interactions` | Record an interaction | Blocked |
+| `POST` | `/api/accounts/{accountId}/ai-analysis` | Generate a structured interpretation | Available with usage limits |
+
+## Local Development
 
 ### Prerequisites
 
-- JDK 17 or newer
-- A Node.js release supported by Angular 22, with npm
-- Docker Desktop or Docker Engine with Docker Compose
-- Git, if cloning the repository
+- JDK 17
+- A Node.js release supported by Angular 22 and npm
+- Docker with Docker Compose, or an equivalent PostgreSQL instance
+- Git
 
-### 1. Start PostgreSQL and the backend
+### 1. Clone the repository
 
-From the repository root:
+```bash
+git clone https://github.com/pauloemilio-tech/opsPilot.git
+cd opsPilot
+```
+
+### 2. Start PostgreSQL
+
+The provided Compose file starts PostgreSQL 17 with local development defaults:
 
 ```bash
 cd backend
 docker compose up -d
 ```
 
-Run with the optional development seed on Linux or macOS:
+Flyway applies the schema automatically when the backend starts. Hibernate validates the resulting mappings rather than creating the schema.
 
-```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-```
-
-On Windows PowerShell:
-
-```powershell
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
-```
-
-To start with an empty database, omit the profile argument:
-
-```bash
-./mvnw spring-boot:run
-```
-
-The backend is available at `http://localhost:8080`. Verify it with:
-
-```bash
-curl http://localhost:8080/api/health
-```
-
-Expected response:
-
-```json
-{
-  "status": "UP",
-  "service": "OpsPilot API"
-}
-```
-
-### 2. Start the frontend
-
-In another terminal, from the repository root:
-
-```bash
-cd frontend
-npm install
-npm start
-```
-
-Open `http://localhost:4200`. The Angular development server proxies `/api` requests to `http://localhost:8080` using [`frontend/proxy.conf.json`](frontend/proxy.conf.json).
-
-## Database and fictional seed
-
-The local Compose file runs PostgreSQL 17 on port `5432` with a named volume and a health check. Its credentials are local development defaults and match `application.yml`.
-
-Flyway is the only schema creation mechanism; Hibernate uses `ddl-auto: validate`. The application works with an empty migrated database and does not depend on demonstration data.
-
-The same idempotent fictional seed is enabled by the `dev` and `demo` Spring profiles:
-
-- all data is fictional;
-- it creates eleven varied account scenarios plus related records;
-- it is idempotent by account name and skips scenarios already present;
-- it uses the fixed reference instant `2026-09-01T12:00:00Z` for reproducible dates;
-- it is not loaded under the default profile.
-
-Use `dev` for local development. Use `demo` only for the public portfolio deployment: it enables the fictional seed and AI quota protection. The matching Angular demo build displays `Demo environment — fictional data`; ordinary production and development builds do not display that indicator.
-
-## Configuration
-
-The backend reads configuration directly from environment variables. No dotenv library is required, and the repository contains no real credentials.
-
-### Application and database
-
-| Variable | Required | Default |
-| --- | --- | --- |
-| `DB_URL` | No | Composed from `DB_HOST`, `DB_PORT`, and `DB_NAME`; set to the complete hosted PostgreSQL JDBC URL in production. |
-| `DB_HOST` | No | `localhost` |
-| `DB_PORT` | No | `5432` |
-| `DB_NAME` | No | `opspilot` |
-| `DB_USER` | No | `opspilot` |
-| `DB_PASSWORD` | No | `opspilot` (local development only) |
-| `SERVER_PORT` | No | `PORT`, then `8080` |
-| `PORT` | No | `8080`; used when `SERVER_PORT` is absent for platform-assigned ports. |
-| `CORS_ALLOWED_ORIGINS` | No | `http://localhost:4200`; comma-separated explicit frontend origins. |
-
-### AI Account Analyst
-
-| Variable | Required | Default / purpose |
-| --- | --- | --- |
-| `AI_API_KEY` | For AI requests | No default; Groq API key. |
-| `AI_MODEL` | No | `openai/gpt-oss-120b` |
-| `AI_BASE_URL` | No | `https://api.groq.com/openai/v1` |
-| `AI_CONNECT_TIMEOUT` | No | `5s` |
-| `AI_READ_TIMEOUT` | No | `30s` |
-| `AI_MAX_TOKENS` | No | `1200` |
-| `AI_DEMO_RATE_LIMIT_ENABLED` | No | `false` normally; defaults to `true` in the `demo` profile. |
-| `AI_DEMO_MAX_REQUESTS_PER_VISITOR_PER_DAY` | No | `2` |
-| `AI_DEMO_MAX_REQUESTS_PER_DAY` | No | `10` |
-| `AI_DEMO_COOLDOWN_SECONDS` | No | `60` |
-| `AI_DEMO_TRUST_FORWARDED_HEADERS` | No | `false` normally; defaults to `true` in the `demo` profile. |
-| `AI_DEMO_VISITOR_HASH_SECRET` | In `demo`, or whenever quota protection is enabled | Secret used to HMAC visitor IPs before persistence; no demo default. |
-
-Placeholder-only PowerShell example:
-
-```powershell
-$env:AI_API_KEY = "<your-groq-api-key>"
-$env:AI_MODEL = "openai/gpt-oss-120b"
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
-```
+### 3. Start the backend
 
 Linux or macOS:
 
 ```bash
-export AI_API_KEY="<your-groq-api-key>"
-export AI_MODEL="openai/gpt-oss-120b"
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-Use environment-specific secret management outside local development. Do not commit credentials.
+Windows PowerShell:
 
-## Public demo deployment
-
-Run the backend with the `demo` Spring profile and build the frontend with the `demo` Angular configuration:
-
-```bash
-export SPRING_PROFILES_ACTIVE=demo
-export AI_DEMO_VISITOR_HASH_SECRET="<a-long-random-secret>"
-export DB_URL="jdbc:postgresql://<aiven-host>:<port>/<database>?sslmode=require"
-export DB_USER="<aiven-user>"
-export DB_PASSWORD="<aiven-password>"
-export CORS_ALLOWED_ORIGINS="https://<cloudflare-pages-project>.pages.dev"
-./mvnw spring-boot:run
-
-cd ../frontend
-npm run build -- --configuration demo
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 
-The demo frontend in `environment.demo.ts` uses
-`https://opspilot-g29t.onrender.com` as its Render API base URL. Set
-`CORS_ALLOWED_ORIGINS` on Render to the exact Cloudflare Pages origin (without a
-wildcard). The demo profile trusts `X-Forwarded-For`/`X-Real-IP` by default for
-per-visitor quotas, so Render must replace—not append untrusted client-supplied
-forwarding headers. Set `AI_DEMO_TRUST_FORWARDED_HEADERS=false` when that trust
-boundary is not guaranteed.
+The optional `dev` profile loads an idempotent fictional dataset. Omit the profile argument to start with an empty migrated database. The API runs at `http://localhost:8080`.
 
-Keep `AI_API_KEY`, `AI_DEMO_VISITOR_HASH_SECRET`, database credentials, and all other secrets in the backend runtime only. Angular environment files contain only non-sensitive build configuration; no provider key or secret belongs in a frontend build.
+### 4. Start the frontend
 
-## API overview
+In a second terminal:
 
-| Area | Method | Endpoint |
-| --- | --- | --- |
-| Health | `GET` | `/api/health` |
-| Accounts | `GET` | `/api/accounts` |
-| Accounts | `POST` | `/api/accounts` |
-| Accounts | `GET` | `/api/accounts/{accountId}` |
-| Accounts | `PUT` | `/api/accounts/{accountId}` |
-| Orders | `GET`, `POST` | `/api/accounts/{accountId}/orders` |
-| Support tickets | `GET`, `POST` | `/api/accounts/{accountId}/tickets` |
-| Interactions | `GET`, `POST` | `/api/accounts/{accountId}/interactions` |
-| Snapshot | `GET` | `/api/accounts/{accountId}/snapshot` |
-| Analytics | `GET` | `/api/accounts/{accountId}/analytics` |
-| Attention Queue | `GET` | `/api/accounts/priorities` |
-| AI analysis | `POST` | `/api/accounts/{accountId}/ai-analysis` |
+```bash
+cd frontend
+npm ci
+npm start
+```
 
-Write requests are validated in the backend. API errors use a structured response containing timestamp, status, error, message, and path.
+Open `http://localhost:4200`. The Angular development server proxies `/api` to `http://localhost:8080`.
 
-## Testing and builds
+AI configuration is optional for application startup. Without an API key, the deterministic product remains available and only AI analysis requests return `503 Service Unavailable`.
+
+## Environment Variables
+
+Only variable names and purposes are documented here; secrets must remain in runtime configuration.
+
+### Application and database
+
+| Variable | Purpose |
+| --- | --- |
+| `DB_URL` | Complete PostgreSQL JDBC URL; otherwise composed from the host variables below |
+| `DB_HOST` | PostgreSQL host used by the default JDBC URL |
+| `DB_PORT` | PostgreSQL port |
+| `DB_NAME` | PostgreSQL database name |
+| `DB_USER` | PostgreSQL username |
+| `DB_PASSWORD` | PostgreSQL password |
+| `SERVER_PORT` | Explicit Spring Boot HTTP port |
+| `PORT` | Fallback platform-assigned HTTP port |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated, explicit frontend origins |
+| `HIBERNATE_SQL_LOG_LEVEL` | Hibernate SQL logging level |
+| `DEMO_READ_ONLY` | Enables or disables the backend demo write guard in the demo profile |
+
+### AI and demo protection
+
+| Variable | Purpose |
+| --- | --- |
+| `AI_API_KEY` | Groq API credential |
+| `AI_MODEL` | Provider model identifier |
+| `AI_BASE_URL` | OpenAI-compatible provider base URL |
+| `AI_CONNECT_TIMEOUT` | Provider connection timeout |
+| `AI_READ_TIMEOUT` | Provider response timeout |
+| `AI_MAX_TOKENS` | Maximum completion token budget |
+| `AI_DEMO_RATE_LIMIT_ENABLED` | Enables persisted demo quota enforcement |
+| `AI_DEMO_MAX_REQUESTS_PER_VISITOR_PER_DAY` | Daily per-visitor allowance |
+| `AI_DEMO_MAX_REQUESTS_PER_DAY` | Global daily allowance |
+| `AI_DEMO_COOLDOWN_SECONDS` | Minimum interval between a visitor's requests |
+| `AI_DEMO_TRUST_FORWARDED_HEADERS` | Allows client address resolution from trusted proxy headers |
+| `AI_DEMO_VISITOR_HASH_SECRET` | Secret key used to HMAC visitor identifiers |
+
+The current defaults are defined in [`application.yml`](backend/src/main/resources/application.yml), while demo overrides are defined in [`application-demo.yml`](backend/src/main/resources/application-demo.yml).
+
+## Testing
+
+Start the local PostgreSQL container before backend persistence and integration tests.
 
 Backend, from `backend/`:
 
 ```bash
 ./mvnw test
-./mvnw package
 ```
 
 Windows PowerShell:
 
 ```powershell
 .\mvnw.cmd test
-.\mvnw.cmd package
 ```
-
-The persistence integration tests use the PostgreSQL instance from Docker Compose, validating the Flyway migration and JPA mappings against the actual database engine.
 
 Frontend, from `frontend/`:
 
 ```bash
 npm test
-npm run build
 ```
 
-## Design principles
+The suite covers deterministic scoring and ranking, service and controller behavior, Flyway/JPA persistence, demo write protection, AI context and prompt construction, provider request/response handling, AI quotas and cooldowns, API clients, routes, and Angular components.
 
-- **Decision first:** the Attention Queue makes prioritization the primary operational surface.
-- **Deterministic before AI:** rules calculate decisions; AI interprets their trusted context.
-- **Explainability:** scores remain adjacent to observable evidence and exact point contributions.
-- **Truthful data:** the UI renders API data and preserves backend-defined ranking.
-- **Accessible resilience:** semantic structure, keyboard-visible focus, reduced-motion support, and explicit loading, empty, and error states.
-- **Responsive themes:** light and dark modes share the same information hierarchy across desktop and mobile layouts.
+Production builds can be checked with `./mvnw package` (or `.\mvnw.cmd package`) and `npm run build`.
 
-The fuller visual rationale is documented in [`design/design.md`](design/design.md).
+## Deployment
 
-## Known MVP limitations
+The public portfolio environment uses:
 
-- There is no authentication or authorization; do not expose this build as a public production system.
-- Operational records can be created and listed but not individually updated or deleted.
-- Account and operational lists are not paginated.
-- AI analysis is synchronous and depends on an external provider.
-- AI analysis history is not persisted.
-- The public demo is intentionally rate-limited and is not a substitute for authentication or authorization.
-- There are no external CRM integrations, alerts, RAG, workflow automation, or action execution.
-- There is no production observability stack or deployment infrastructure in this repository.
-- No production deployment URL is currently documented.
+- **Frontend:** Angular demo build on Cloudflare Pages.
+- **Backend:** Java 17 on an Oracle Cloud Infrastructure Always Free VM running Oracle Linux, managed by systemd.
+- **Edge:** Caddy as the HTTPS reverse proxy to the Spring Boot process on localhost.
+- **Database:** Neon PostgreSQL with Flyway migrations.
+- **AI:** Groq free tier using `openai/gpt-oss-120b`.
 
-## Future direction
+Terraform in [`infrastructure/terraform`](infrastructure/terraform) provisions the OCI network and compute foundation. Its network policy exposes only public web ports and administrator-restricted SSH; application and database ports are not opened publicly. Application secrets and environment-specific settings are supplied outside source control through environment variables.
 
-Potential post-MVP work includes authentication and roles, production observability, pagination and performance work for larger datasets, external operational integrations, alerts and action workflows, and RAG only when a real unstructured knowledge corpus justifies it. These capabilities are not implemented in the current repository.
+The frontend demo is the intended entry point. The backend URL is published for API visibility and health checks, not as the primary user experience.
 
-## Repository structure
+## Design Decisions and Engineering Highlights
 
-```text
-OpsPilot/
-|-- backend/                  Spring Boot API and analytics engine
-|   |-- src/main/java/       Application source
-|   |-- src/main/resources/  Configuration and Flyway migration
-|   |-- src/test/            Backend tests
-|   |-- docker-compose.yml   Local PostgreSQL 17
-|   `-- pom.xml
-|-- frontend/                 Angular single-page application
-|   |-- src/app/core/        API client, models, and theme service
-|   |-- src/app/features/    Home, Accounts, Dashboard, Account Detail
-|   |-- src/app/shared/      Reusable presentation components
-|   `-- package.json
-|-- design/                   Product UI direction and references
-`-- README.md
-```
+- **Deterministic rules before generative AI:** auditable Java services own scores and ordering; AI only interprets their output.
+- **Provider abstraction:** `LlmClient` isolates application logic from the current Groq implementation.
+- **Defense-in-depth demo safety:** the frontend removes mutation controls and the API independently rejects writes.
+- **Persistent quota coordination:** PostgreSQL-backed counters, transactions, and pessimistic row locks coordinate shared AI allowances.
+- **Versioned schema evolution:** Flyway is the single source of truth for database structure.
+- **Explicit provider failures:** timeouts, upstream availability, invalid responses, and quota rejections map to distinct API behavior.
+- **Constrained cloud deployment:** the system runs across free-tier services with a private application port and HTTPS reverse proxy.
+- **Infrastructure as code:** Terraform captures the OCI network and compute baseline without placing credentials in source control.
+
+## Project Status
+
+**Production-ready portfolio demo.** OpsPilot is publicly deployed for technical evaluation and demonstrates a complete backend Java / full-stack delivery path. It is a portfolio system, not a commercial SaaS product.
+
+## Author
+
+**Paulo Emilio**<br>
+Backend Java / Full Stack Developer
+
+- [GitHub](https://github.com/pauloemilio-tech)
+- [LinkedIn](https://www.linkedin.com/in/paulo-emilio-tech/)
+- [Project repository](https://github.com/pauloemilio-tech/opsPilot)
