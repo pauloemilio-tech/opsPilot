@@ -16,13 +16,13 @@ public class AiDemoRateLimitProperties {
     private Boolean enabled = false;
 
     @Min(1)
-    private int maxRequestsPerVisitorPerDay = 2;
+    private int maxRequestsPerVisitorPerDay = 3;
 
     @Min(1)
-    private int maxRequestsPerDay = 10;
+    private int maxRequestsPerDay = 20;
 
     @Min(0)
-    private int cooldownSeconds = 60;
+    private int cooldownSeconds = 30;
 
     @NotNull
     private Boolean trustForwardedHeaders = false;
