@@ -92,16 +92,30 @@ class AccountAiAnalysisControllerTest {
     }
 
     @Test
-    void shouldReturnTooManyRequestsWhenDemoQuotaIsExceeded() throws Exception {
+    void shouldReturnTooManyRequestsWithRetryAfterForVisitorCooldown() throws Exception {
         when(aiAnalysisService.analyze(eq(ACCOUNT_ID), any(HttpServletRequest.class)))
                 .thenThrow(new AiRateLimitExceededException(
-                        "AI analysis demo limit reached. Try again later.",
-                        Duration.ofSeconds(60)
+                        "Please wait before generating another AI analysis.",
+                        Duration.ofSeconds(30)
                 ));
 
         mockMvc.perform(post("/api/accounts/{accountId}/ai-analysis", ACCOUNT_ID))
                 .andExpect(status().isTooManyRequests())
-                .andExpect(header().string("Retry-After", "60"))
-                .andExpect(jsonPath("$.message").value("AI analysis demo limit reached. Try again later."));
+                .andExpect(header().string("Retry-After", "30"))
+                .andExpect(jsonPath("$.message").value("Please wait before generating another AI analysis."));
+    }
+
+    @Test
+    void shouldReturnDailyLimitWithoutCooldownRetryAfter() throws Exception {
+        when(aiAnalysisService.analyze(eq(ACCOUNT_ID), any(HttpServletRequest.class)))
+                .thenThrow(new AiRateLimitExceededException(
+                        "You've reached the demo limit of 3 AI analyses for today.",
+                        null
+                ));
+
+        mockMvc.perform(post("/api/accounts/{accountId}/ai-analysis", ACCOUNT_ID))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().doesNotExist("Retry-After"))
+                .andExpect(jsonPath("$.message").value("You've reached the demo limit of 3 AI analyses for today."));
     }
 }

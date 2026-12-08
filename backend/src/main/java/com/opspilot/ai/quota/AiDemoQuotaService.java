@@ -22,6 +22,10 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class AiDemoQuotaService {
 
+    static final String COOLDOWN_MESSAGE = "Please wait before generating another AI analysis.";
+    static final String VISITOR_DAILY_LIMIT_MESSAGE = "You've reached the demo limit of %d AI analyses for today.";
+    static final String GLOBAL_DAILY_LIMIT_MESSAGE = "The demo's daily AI analysis limit has been reached. Please try again later.";
+
     private final AiDemoRateLimitProperties properties;
     private final AiUsageQuotaRepository repository;
 
@@ -42,29 +46,34 @@ public class AiDemoQuotaService {
         AiUsageQuota globalQuota = repository.findGlobalForUpdate(AiUsageQuotaScope.GLOBAL, date)
                 .orElseGet(() -> AiUsageQuota.forGlobal(date));
 
-        if (visitorQuota.hasActiveCooldown(now) || globalQuota.hasActiveCooldown(now)) {
-            Duration visitorCooldown = visitorQuota.remainingCooldown(now);
-            Duration globalCooldown = globalQuota.remainingCooldown(now);
-            throw new AiRateLimitExceededException(
-                    "AI analysis demo limit reached. Try again later.",
-                    visitorCooldown.compareTo(globalCooldown) >= 0 ? visitorCooldown : globalCooldown
-            );
-        }
-
         int visitorUsage = visitorQuota.getRequestCount();
         int globalUsage = globalQuota.getRequestCount();
         int visitorLimit = properties.getMaxRequestsPerVisitorPerDay();
         int globalLimit = properties.getMaxRequestsPerDay();
 
-        if (visitorUsage >= visitorLimit || globalUsage >= globalLimit) {
+        if (globalUsage >= globalLimit) {
             throw new AiRateLimitExceededException(
-                    "AI analysis demo limit reached. Try again later.",
-                    Duration.ofSeconds(properties.getCooldownSeconds())
+                    GLOBAL_DAILY_LIMIT_MESSAGE,
+                    null
+            );
+        }
+
+        if (visitorUsage >= visitorLimit) {
+            throw new AiRateLimitExceededException(
+                    VISITOR_DAILY_LIMIT_MESSAGE.formatted(visitorLimit),
+                    null
+            );
+        }
+
+        if (visitorQuota.hasActiveCooldown(now)) {
+            throw new AiRateLimitExceededException(
+                    COOLDOWN_MESSAGE,
+                    visitorQuota.remainingCooldown(now)
             );
         }
 
         visitorQuota.reserve(now, cooldown);
-        globalQuota.reserve(now, cooldown);
+        globalQuota.reserve(now, Duration.ZERO);
 
         repository.saveAndFlush(visitorQuota);
         repository.saveAndFlush(globalQuota);

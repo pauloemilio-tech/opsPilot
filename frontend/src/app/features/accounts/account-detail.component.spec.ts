@@ -163,13 +163,24 @@ describe('AccountDetailComponent', () => {
   });
 
   it.each([
-    [429, 'The demo AI analysis limit has been reached. Try again later.'],
     [503, 'AI analysis is currently unavailable.'],
     [502, 'OpsPilot could not produce a valid analysis. Try again.'],
     [0, 'Unable to generate the analysis right now.'],
   ])('maps AI HTTP %i failures to safe UI copy', async (status, message) => {
     await setup();
     api.analyzeAccount.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+    click('Generate analysis');
+    expect(fixture.nativeElement.textContent).toContain(message);
+    expect(fixture.nativeElement.textContent).toContain('Generate analysis');
+  });
+
+  it.each([
+    'Please wait before generating another AI analysis.',
+    "You've reached the demo limit of 3 AI analyses for today.",
+    "The demo's daily AI analysis limit has been reached. Please try again later.",
+  ])('shows the backend-provided AI rate limit message: %s', async (message) => {
+    await setup();
+    api.analyzeAccount.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 429, error: { message } })));
     click('Generate analysis');
     expect(fixture.nativeElement.textContent).toContain(message);
     expect(fixture.nativeElement.textContent).toContain('Generate analysis');
