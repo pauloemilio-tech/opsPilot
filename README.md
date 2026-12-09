@@ -36,14 +36,31 @@ The frontend is the primary demo entry point. The public backend is available at
 
 ## Screenshots
 
-The repository currently contains brand assets but no versioned product screenshots. The following slots are reserved so real captures can be added later without using mock or generated UI images:
+Selected views from the live public demo.
 
-| View | Suggested file |
-| --- | --- |
-| Home and product flow | `docs/screenshots/home.png` |
-| Dashboard and attention queue | `docs/screenshots/dashboard.png` |
-| Account detail and score evidence | `docs/screenshots/account-detail.png` |
-| AI Account Analyst result | `docs/screenshots/ai-account-analyst.png` |
+### Home
+
+Product entry point and positioning around explainable account prioritization.
+
+![OpsPilot Home](docs/screenshots/home.webp)
+
+### Attention Queue
+
+Portfolio-level ranking based on deterministic Risk, Potential and Priority analytics.
+
+![OpsPilot Attention Queue](docs/screenshots/dashboard.webp)
+
+### Account Detail
+
+Account-level operational signals, deterministic scores and visible scoring evidence.
+
+![OpsPilot Account Detail](docs/screenshots/account-detail.webp)
+
+### AI Account Analyst
+
+AI-assisted interpretation of trusted deterministic analytics, with concerns and recommended actions.
+
+![OpsPilot AI Account Analyst](docs/screenshots/ai-account-analyst.webp)
 
 ## Key Features
 
